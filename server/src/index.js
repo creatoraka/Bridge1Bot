@@ -85,19 +85,33 @@ app.post("/mcp", async (req, res) => {
 });
 const httpServer = app.listen(PORT, () => console.log(`TurboWarp MCP bridge listening on :${PORT}`));
 httpServer.on("upgrade", (req, socket, head) => {
-  if (req.url !== "/bridge" || req.headers.authorization !== `Bearer ${BRIDGE_TOKEN}`) {
-    socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); socket.destroy(); return;
+  if (req.url?.split("?")[0] !== "/bridge") {
+    socket.write("HTTP/1.1 404 Not Found\r\n\r\n"); socket.destroy(); return;
   }
   wss.handleUpgrade(req, socket, head, ws => wss.emit("connection", ws, req));
 });
 wss.on("connection", ws => {
-  if (bridge && bridge.readyState === 1) bridge.close();
-  bridge = ws;
+  let authenticated = false;
+  const authTimer = setTimeout(() => ws.close(4001, "Authentication timeout"), 5000);
   ws.on("message", raw => {
     let msg; try { msg = JSON.parse(raw.toString()); } catch { return; }
+    if (!authenticated) {
+      if (msg.type !== "auth" || msg.token !== BRIDGE_TOKEN) {
+        ws.close(4003, "Invalid bridge token"); return;
+      }
+      authenticated = true;
+      clearTimeout(authTimer);
+      if (bridge && bridge.readyState === 1) bridge.close();
+      bridge = ws;
+      ws.send(JSON.stringify({ type: "connected" }));
+      return;
+    }
     if (msg.type !== "result" || !pending.has(msg.id)) return;
     const task = pending.get(msg.id); pending.delete(msg.id); clearTimeout(task.timer);
     if (msg.error) task.reject(new Error(msg.error)); else task.resolve(msg.result);
   });
-  ws.on("close", () => { if (bridge === ws) bridge = null; });
+  ws.on("close", () => {
+    clearTimeout(authTimer);
+    if (bridge === ws) bridge = null;
+  });
 });
