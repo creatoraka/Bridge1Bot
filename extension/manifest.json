@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "TurboWarp MCP Bridge",
+  "version": "0.1.0",
+  "description": "Connects the open TurboWarp editor to a private MCP relay.",
+  "permissions": ["tabs"],
+  "host_permissions": ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{
+    "matches": ["https://turbowarp.org/*", "https://*.turbowarp.org/*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }],
+  "web_accessible_resources": [{
+    "resources": ["page-bridge.js"],
+    "matches": ["https://turbowarp.org/*", "https://*.turbowarp.org/*"]
+  }]
+}
