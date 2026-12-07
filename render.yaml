@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: tw-mcp-bridge
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8787"
+      - key: MCP_TOKEN
+        sync: false
+      - key: BRIDGE_TOKEN
+        sync: false
